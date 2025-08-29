@@ -1,0 +1,177 @@
+# Kong Ingress Examples with Rate Limiting and Authentication
+
+# KongPlugin for Rate Limiting
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: rate-limiting-plugin
+  namespace: kong
+plugin: rate-limiting
+config:
+  minute: 100
+  hour: 1000
+  policy: local
+---
+# KongPlugin for Key Authentication
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: key-auth-plugin
+  namespace: kong
+plugin: key-auth
+---
+# KongPlugin for JWT Authentication
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: jwt-auth-plugin
+  namespace: kong
+plugin: jwt
+---
+# KongPlugin for CORS
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: cors-plugin
+  namespace: kong
+plugin: cors
+config:
+  origins:
+  - "*"
+  methods:
+  - GET
+  - POST
+  - PUT
+  - DELETE
+  headers:
+  - Accept
+  - Accept-Version
+  - Content-Length
+  - Content-MD5
+  - Content-Type
+  - Date
+  - X-Auth-Token
+  exposed_headers:
+  - X-Auth-Token
+  credentials: true
+  max_age: 3600
+---
+# Ingress for User Service with Key Auth and Rate Limiting
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: user-service-ingress
+  namespace: kong
+  annotations:
+    kubernetes.io/ingress.class: kong
+    konghq.com/plugins: key-auth-plugin,rate-limiting-plugin,cors-plugin
+    konghq.com/strip-path: "true"
+spec:
+  rules:
+  - http:
+      paths:
+      - path: /users
+        pathType: Prefix
+        backend:
+          service:
+            name: user-service
+            port:
+              number: 80
+---
+# Ingress for Order Service with Key Auth
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: order-service-ingress
+  namespace: kong
+  annotations:
+    kubernetes.io/ingress.class: kong
+    konghq.com/plugins: key-auth-plugin,cors-plugin
+    konghq.com/strip-path: "true"
+spec:
+  rules:
+  - http:
+      paths:
+      - path: /orders
+        pathType: Prefix
+        backend:
+          service:
+            name: order-service
+            port:
+              number: 80
+---
+# Ingress for Payment Service with JWT Auth
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: payment-service-ingress
+  namespace: kong
+  annotations:
+    kubernetes.io/ingress.class: kong
+    konghq.com/plugins: jwt-auth-plugin,cors-plugin
+    konghq.com/strip-path: "true"
+spec:
+  rules:
+  - http:
+      paths:
+      - path: /payments
+        pathType: Prefix
+        backend:
+          service:
+            name: payment-service
+            port:
+              number: 80
+---
+# KongConsumer for API Key Authentication
+apiVersion: configuration.konghq.com/v1
+kind: KongConsumer
+metadata:
+  name: mobile-app-consumer
+  namespace: kong
+  annotations:
+    kubernetes.io/ingress.class: kong
+username: mobile-app
+---
+# Secret for API Key
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mobile-app-apikey
+  namespace: kong
+  labels:
+    konghq.com/credential: key-auth
+stringData:
+  key: mobile-app-key-123
+---
+# KongConsumer for Web App
+apiVersion: configuration.konghq.com/v1
+kind: KongConsumer
+metadata:
+  name: web-app-consumer
+  namespace: kong
+  annotations:
+    kubernetes.io/ingress.class: kong
+username: web-app
+---
+# Secret for Web App API Key
+apiVersion: v1
+kind: Secret
+metadata:
+  name: web-app-apikey
+  namespace: kong
+  labels:
+    konghq.com/credential: key-auth
+stringData:
+  key: web-app-key-456
+---
+# JWT Secret for Payment Service
+apiVersion: v1
+kind: Secret
+metadata:
+  name: jwt-secret
+  namespace: kong
+  labels:
+    konghq.com/credential: jwt
+stringData:
+  key: jwt-key
+  secret: jwt-secret-very-long-string-for-security

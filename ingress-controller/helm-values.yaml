@@ -1,0 +1,125 @@
+# Kong Ingress Controller Helm Values
+image:
+  repository: kong
+  tag: "3.4"
+
+env:
+  database: "off"  # DB-less mode
+  nginx_worker_processes: "2"
+  proxy_access_log: /dev/stdout
+  admin_access_log: /dev/stdout
+  admin_gui_access_log: /dev/stdout
+  portal_api_access_log: /dev/stdout
+  proxy_error_log: /dev/stderr
+  admin_error_log: /dev/stderr
+  admin_gui_error_log: /dev/stderr
+  portal_api_error_log: /dev/stderr
+
+# Kong Proxy Service
+proxy:
+  enabled: true
+  type: LoadBalancer
+  http:
+    enabled: true
+    servicePort: 80
+    containerPort: 8000
+  tls:
+    enabled: true
+    servicePort: 443
+    containerPort: 8443
+
+# Kong Admin API
+admin:
+  enabled: true
+  type: ClusterIP
+  http:
+    enabled: true
+    servicePort: 8001
+    containerPort: 8001
+
+# Kong Manager (GUI)
+manager:
+  enabled: true
+  type: ClusterIP
+  http:
+    enabled: true
+    servicePort: 8002
+    containerPort: 8002
+
+# Ingress Controller
+ingressController:
+  enabled: true
+  image:
+    repository: kong/kubernetes-ingress-controller
+    tag: "2.12"
+  env:
+    kong_admin_url: "http://localhost:8001"
+    kong_admin_tls_skip_verify: true
+    publish_service: kong/kong-proxy
+  
+  # RBAC
+  rbac:
+    create: true
+  
+  # Service Account
+  serviceAccount:
+    create: true
+    name: kong-serviceaccount
+
+# Enterprise features (set to false for OSS)
+enterprise:
+  enabled: false
+
+# Portal (Enterprise only)
+portal:
+  enabled: false
+
+# PostgreSQL (disabled for DB-less mode)
+postgresql:
+  enabled: false
+
+# Resources
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 256Mi
+
+# Autoscaling
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+# Pod Disruption Budget
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+# Security Context
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+
+# Readiness and Liveness Probes
+readinessProbe:
+  httpGet:
+    path: /status
+    port: 8001
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+livenessProbe:
+  httpGet:
+    path: /status
+    port: 8001
+  initialDelaySeconds: 30
+  periodSeconds: 30
+
+# Plugins to enable
+plugins:
+  configmaps: []
+  secrets: []
